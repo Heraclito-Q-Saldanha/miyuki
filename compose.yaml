@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:17.2
+    networks:
+      - webnet
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: true
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      retries: 20
+      start_period: 10s
+      timeout: 5s
+  backend:
+    build:
+      dockerfile: ./backend.Dockerfile
+    networks:
+      - webnet
+    restart: unless-stopped
+    environment:
+      - PORT=8080
+      - NODE_ENV=production
+    env_file:
+      - path: .env
+        required: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+        restart: true
+  caddy:
+    build:
+      dockerfile: ./caddy.Dockerfile
+    networks:
+      - webnet
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: true
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data/
+      - ./data/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+
+volumes:
+  postgres:
+  caddy:
+
+networks:
+  webnet:
+    name: webnet
+    driver: bridge
